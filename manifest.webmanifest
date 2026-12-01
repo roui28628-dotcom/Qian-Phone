@@ -1,6 +1,6 @@
 {
-  "name": "小手机",
-  "short_name": "小手机",
+  "name": "Qian",
+  "short_name": "Qian",
   "description": "AI 互动小手机",
   "start_url": "./",
   "scope": "./",
