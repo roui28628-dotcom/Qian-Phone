@@ -1438,7 +1438,16 @@ function backupPage(el,st){
     try{const ok=await bkImport(f);if(ok){toast('导入完成，正在刷新…');setTimeout(()=>location.reload(),700)}}
     catch(e){toast(String(e.message||e).slice(0,60))}};
 }
-function pickJsonFile(){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json,text/plain,*/*';i.style.display='none';document.body.appendChild(i);let done=false;const fin=v=>{if(done)return;done=true;i.remove();res(v)};i.onchange=()=>fin(i.files&&i.files[0]||null);i.addEventListener('cancel',()=>fin(null));i.click()})}
+function pickJsonFile(){return new Promise(res=>{
+  const i=document.createElement('input');i.type='file';i.accept='.json,application/json,text/plain,*/*';i.style.position='fixed';i.style.left='-9999px';i.style.opacity='0';document.body.appendChild(i);
+  let done=false,focusTimer=null;
+  const fin=v=>{if(done)return;done=true;if(focusTimer)clearTimeout(focusTimer);window.removeEventListener('focus',onFocus);i.onchange=null;if(i.parentNode)i.parentNode.removeChild(i);res(v)};
+  const onFocus=()=>{focusTimer=setTimeout(()=>{if(!i.files||!i.files.length)fin(null)},500)};
+  i.onchange=()=>fin(i.files&&i.files[0]||null);
+  // 不依赖部分 Android WebView 不完整支持的 input cancel 事件。
+  window.addEventListener('focus',onFocus,{once:true});
+  try{i.click()}catch(e){fin(null)}
+})}
 
 /* ===== v49: 消息弹窗 / CSS 编辑器 ===== */
 function notifyBanner(ch,m){
@@ -2238,6 +2247,8 @@ function mmAuthor(a){
   return c?{name:cname(c),avatar:c.avatar||''}:{name:'已删除的好友',avatar:''};
 }
 function onLong(el,fn,ms=560){
+  // 某些移动端 WebView/动态渲染场景可能传入非 DOM 对象；跳过绑定，避免 addEventListener 崩溃。
+  if(!el||typeof el.addEventListener!=='function')return;
   let t=null,sx=0,sy=0,fired=false;
   const clear=()=>{if(t){clearTimeout(t);t=null}};
   el.addEventListener('pointerdown',e=>{fired=false;sx=e.clientX;sy=e.clientY;clear();t=setTimeout(()=>{t=null;fired=true;fn(e)},ms)});
@@ -3948,6 +3959,7 @@ function chatPage(el,st,cid){
     });
   }
   function attachLongPress(el,action){
+    if(!el||typeof el.addEventListener!=='function')return;
     let timer=null;
     const clear=()=>{if(timer){clearTimeout(timer);timer=null}};
     el.addEventListener('pointerdown',()=>{stickerLongPressed=false;timer=setTimeout(()=>{timer=null;stickerLongPressed=true;action()},650)});
@@ -5057,7 +5069,7 @@ function studyBlock(c){
   return`\n【自习室】你是${un}在“自习室”里的学习搭档。${studied?`${un}最近在背${d?ST_LANGS[d.lang]?.n||'':''}单词${d?'（词库「'+d.name+'」）':''}，今天已背 ${lt?lt.n:0} 个，已连续打卡 ${stStreak()} 天。`:''}${rb?`${un}最近在和你一起读《${rb.title}》，读到第 ${((rb.cur&&rb.cur.ch)||0)+1} 章（共 ${rb.nch} 章）。`:''}聊天时可以偶尔自然地鼓励或关心一下学习，不要每次都提；读书的内容别主动剧透。\n`;
 }
 /* ---------- 首页 ---------- */
-function stBind(el,st){if(el._stb)return;el._stb=1;el.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-back]');if(b&&!b.onclick){e.stopPropagation();st.pop()}})}
+function stBind(el,st){if(!el||typeof el.addEventListener!=='function')return;if(el._stb)return;el._stb=1;el.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-back]');if(b&&!b.onclick){e.stopPropagation();st.pop()}})}
 /* ================= 一起阅读 ================= */
 let bkDBp=null;const BK_MEM={};
 function bkDB(){if(!bkDBp)bkDBp=new Promise((res,rej)=>{try{const r=indexedDB.open('aiphone-books',1);r.onupgradeneeded=()=>r.result.createObjectStore('b');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return bkDBp}
