@@ -1,6 +1,6 @@
 /* 小手机 service worker：离线可打开 + 通知点击回到应用。
    更新网页后把下面的版本号 +1，已安装的手机才会换成新版。 */
-const VER='v90';
+const VER='v91';
 const CACHE='aiphone-'+VER;
 const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
