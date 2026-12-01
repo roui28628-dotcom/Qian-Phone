@@ -1438,16 +1438,7 @@ function backupPage(el,st){
     try{const ok=await bkImport(f);if(ok){toast('导入完成，正在刷新…');setTimeout(()=>location.reload(),700)}}
     catch(e){toast(String(e.message||e).slice(0,60))}};
 }
-function pickJsonFile(){return new Promise(res=>{
-  const i=document.createElement('input');i.type='file';i.accept='.json,application/json,text/plain,*/*';i.style.position='fixed';i.style.left='-9999px';i.style.opacity='0';document.body.appendChild(i);
-  let done=false,focusTimer=null;
-  const fin=v=>{if(done)return;done=true;if(focusTimer)clearTimeout(focusTimer);window.removeEventListener('focus',onFocus);i.onchange=null;if(i.parentNode)i.parentNode.removeChild(i);res(v)};
-  const onFocus=()=>{focusTimer=setTimeout(()=>{if(!i.files||!i.files.length)fin(null)},500)};
-  i.onchange=()=>fin(i.files&&i.files[0]||null);
-  // 不依赖部分 Android WebView 不完整支持的 input cancel 事件。
-  window.addEventListener('focus',onFocus,{once:true});
-  try{i.click()}catch(e){fin(null)}
-})}
+function pickJsonFile(){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json,text/plain,*/*';i.style.display='none';document.body.appendChild(i);let done=false;const fin=v=>{if(done)return;done=true;i.remove();res(v)};i.onchange=()=>fin(i.files&&i.files[0]||null);i.addEventListener('cancel',()=>fin(null));i.click()})}
 
 /* ===== v49: 消息弹窗 / CSS 编辑器 ===== */
 function notifyBanner(ch,m){
@@ -2247,8 +2238,6 @@ function mmAuthor(a){
   return c?{name:cname(c),avatar:c.avatar||''}:{name:'已删除的好友',avatar:''};
 }
 function onLong(el,fn,ms=560){
-  // 某些移动端 WebView/动态渲染场景可能传入非 DOM 对象；跳过绑定，避免 addEventListener 崩溃。
-  if(!el||typeof el.addEventListener!=='function')return;
   let t=null,sx=0,sy=0,fired=false;
   const clear=()=>{if(t){clearTimeout(t);t=null}};
   el.addEventListener('pointerdown',e=>{fired=false;sx=e.clientX;sy=e.clientY;clear();t=setTimeout(()=>{t=null;fired=true;fn(e)},ms)});
@@ -3959,7 +3948,6 @@ function chatPage(el,st,cid){
     });
   }
   function attachLongPress(el,action){
-    if(!el||typeof el.addEventListener!=='function')return;
     let timer=null;
     const clear=()=>{if(timer){clearTimeout(timer);timer=null}};
     el.addEventListener('pointerdown',()=>{stickerLongPressed=false;timer=setTimeout(()=>{timer=null;stickerLongPressed=true;action()},650)});
@@ -5069,7 +5057,7 @@ function studyBlock(c){
   return`\n【自习室】你是${un}在“自习室”里的学习搭档。${studied?`${un}最近在背${d?ST_LANGS[d.lang]?.n||'':''}单词${d?'（词库「'+d.name+'」）':''}，今天已背 ${lt?lt.n:0} 个，已连续打卡 ${stStreak()} 天。`:''}${rb?`${un}最近在和你一起读《${rb.title}》，读到第 ${((rb.cur&&rb.cur.ch)||0)+1} 章（共 ${rb.nch} 章）。`:''}聊天时可以偶尔自然地鼓励或关心一下学习，不要每次都提；读书的内容别主动剧透。\n`;
 }
 /* ---------- 首页 ---------- */
-function stBind(el,st){if(!el||typeof el.addEventListener!=='function')return;if(el._stb)return;el._stb=1;el.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-back]');if(b&&!b.onclick){e.stopPropagation();st.pop()}})}
+function stBind(el,st){if(el._stb)return;el._stb=1;el.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-back]');if(b&&!b.onclick){e.stopPropagation();st.pop()}})}
 /* ================= 一起阅读 ================= */
 let bkDBp=null;const BK_MEM={};
 function bkDB(){if(!bkDBp)bkDBp=new Promise((res,rej)=>{try{const r=indexedDB.open('aiphone-books',1);r.onupgradeneeded=()=>r.result.createObjectStore('b');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return bkDBp}
@@ -5139,7 +5127,7 @@ async function bkEpub(buf){
 }
 const BK_BG={w:['#FFFFFF','#222','#888'],g:['#EDEDED','#222','#808080'],p:['#F3ECD9','#3b3426','#8c8268'],c:['#E4EBE7','#26302b','#78857d']};
 /* ---------- 导入书 ---------- */
-function bkImport(el,st){
+function bookImportPage(el,st){
   stBind(el,st);
   let tab='file',parsed=null,fname='',busy=false;
   const info=()=>{if(!parsed)return'';const n=parsed.chs.length,ch=parsed.chs.reduce((a,c)=>a+c.p.join('').length,0);
@@ -5442,7 +5430,7 @@ function studyHome(el,st){
       box.appendChild(n);
     });
     $('#stnew',el).onclick=async()=>{
-      if(s.tab==='read'){st.push(bkImport);return}
+      if(s.tab==='read'){st.push(bookImportPage);return}
       const w=h(`<div class="dt-form"><div class="dt-r col"><span>词库名称</span><input class="dt-i" id="dn" maxlength="20" placeholder="例如：日语 N5"></div><div class="dt-r col"><span>语言</span><select id="dl" class="set-sel" style="width:100%">${Object.entries(ST_LANGS).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</select></div></div>`);
       const r=await dialog({title:'新建词库',body:w,actions:[{text:'取消',v:false},{text:'创建',primary:true,onclick:cl=>{const n=$('#dn',w).value.trim();if(!n){toast('先起个名字');return}cl({n,l:$('#dl',w).value})}}]});
       if(!r)return;const d={id:uid(),name:r.n,lang:r.l,words:[],t:Date.now(),nt:null};s.decks.unshift(d);save();draw();st.push((e2,s2)=>stAddPage(e2,s2,d.id));
@@ -6802,120 +6790,4 @@ function beautyHome(el,st){
   const $$=q=>$(q,el),redo=()=>{if(el.isConnected)st.refresh()};
   el.querySelectorAll('[data-pv]').forEach(b=>{const k=b.dataset.pv,w={id:'pv-'+k,kind:k,size:WG[k].size,...WG[k].def()};b.innerHTML=WG[k].html(w);b.__w=w;bindWidget(b,w)});
   $$('#fsRow').onclick=()=>{T.fullscreen=!T.fullscreen;save();applyFullscreen();redo()};
-  $$('#wSet').onclick=async()=>{const v=await askImage('更换桌面壁纸',T.wall,{max:1000,limit:900000});if(v===null||v==='')return;T.wall=v;save();renderHome();redo();toast('壁纸已更换')};
-  $$('#wReset').onclick=()=>{T.wall='';save();renderHome();redo();toast('已恢复默认壁纸')};
-  $$('#tDark').onclick=()=>{T.light=false;save();renderHome();redo()};
-  $$('#tLight').onclick=()=>{T.light=true;save();renderHome();redo()};
-  el.querySelectorAll('.b-ic').forEach(n=>n.onclick=async()=>{
-    const id=n.dataset.id,v=await askImage(`更换「${APPS[id].name}」图标`,T.icons[id],{max:160,clear:true,limit:250000});
-    if(v===null)return;
-    if(v==='')delete T.icons[id];else T.icons[id]=v;
-    save();renderHome();redo();
-  });
-  $$('#icReset').onclick=async()=>{if(!Object.keys(T.icons).length){toast('现在都是默认图标');return}if(await confirmBox('把所有图标恢复成默认样式？')){T.icons={};save();renderHome();redo()}};
-  const busyToast=m=>toast(m);
-  $$('#fUp').onclick=async()=>{
-    const f=await pickFontFile();if(!f)return;
-    busyToast('字体加载中…');
-    try{if(await addFontFile(f))toast('字体已应用')}catch(e){toast(e.message||'字体添加失败')}
-    redo();
-  };
-  $$('#fUrl').onclick=async()=>{
-    const u=await promptBox('字体文件 URL','',false,'https://…/xxx.ttf');if(!u)return;
-    busyToast('字体加载中…');
-    try{if(await addFontUrl(u.trim()))toast('字体已应用')}catch(e){toast('字体添加失败')}
-    redo();
-  };
-  el.querySelectorAll('[data-fid]').forEach(r=>{
-    const id=r.dataset.fid;
-    r.onclick=async()=>{T.font=T.font===id?'':id;save();await applyFont();redo()};
-    $('[data-fdel]',r).onclick=async e=>{e.stopPropagation();if(await confirmBox('删除这个字体？')){await removeFont(id);redo()}};
-  });
-  const fr=$$('#fReset');if(fr)fr.onclick=async()=>{T.font='';save();await applyFont();redo();toast('已恢复默认字体')};
-  const open=w=>{toast('已添加到桌面');st.push((e2,s2)=>beautyWidget(e2,s2,w.id))};
-  el.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>open(addWidget(b.dataset.add)));
-  $$('#mkPhoto').onclick=async()=>{const v=await askImage('选择组件图片','',{max:600,limit:350000});if(!v)return;open(addWidget('photo',{img:v}))};
-  $$('#mkFile').onclick=async()=>{const f=await pickTextFile();if(f)open(addWidget('custom',{name:f.name||'我的组件',code:f.text}))};
-  $$('#mkPaste').onclick=async()=>{const t=await promptBox('粘贴 HTML 代码','',true,'<div>…</div>');if(t)open(addWidget('custom',{name:'我的组件',code:t}))};
-  el.querySelectorAll('[data-w]').forEach(r=>{
-    const id=r.dataset.w;
-    $('[data-e]',r).onclick=()=>st.push((e2,s2)=>beautyWidget(e2,s2,id));
-    $('[data-d]',r).onclick=async()=>{if(await delWidget(id))redo()};
-  });
-  $$('#clkRow').onclick=()=>{T.noClock=!T.noClock;save();renderHome();redo()};
-  $$('#lyReset').onclick=async()=>{if(await confirmBox('把桌面恢复成默认排列？')){T.layout=[...Object.keys(APPS).map(k=>({k:'app:'+k})),...T.widgets.map(w=>({k:'w:'+w.id}))];T.pages=1;homePg=0;themeNorm();save();renderHome();toast('已恢复默认排列')}};
-}
-function beautyWidget(el,st,wid){
-  const T=themeNorm(),w=T.widgets.find(x=>x.id===wid);if(!w){st.pop();return}
-  const g=WG[w.kind];
-  const sizeField=`<div class="field"><label>尺寸（列 × 行）</label><div class="szs" id="szs">${g.sizes.map(z=>`<button data-sz="${z}">${szTxt(z)}</button>`).join('')}</div></div>`;
-  const imgLabel=w.kind==='vinyl'?'封面':'图片';
-  let fields='';
-  if(w.kind==='badge')fields=`<div class="field"><label>图片</label><button class="btn ghost full" id="fImg" style="height:40px">更换图片 / URL</button></div>
-      <div class="field"><label>吧唧上的小字（可不填，最多 8 个字；1×1 时不显示）</label><input id="fText" maxlength="8" placeholder="比如：今日份快乐"></div>
-      <div class="field"><label>形状</label><div class="seg"><button data-sh="circle">圆形</button><button data-sh="sq">圆角方形</button><button data-sh="egg">蛋形</button></div></div>`;
-  else if(w.kind==='vinyl')fields=`<div class="field"><label>${imgLabel}</label><button class="btn ghost full" id="fImg" style="height:40px">更换封面 / URL</button></div>
-      <div class="field"><label>歌名</label><input id="fTitle" maxlength="20" placeholder="歌名"></div>
-      <div class="field"><label>歌手</label><input id="fArtist" maxlength="20" placeholder="歌手"></div>
-      <div class="field"><label>音频链接（可选）</label><input id="fAudio" placeholder="https://…/xxx.mp3" autocapitalize="off"></div>
-      <p class="hint" style="margin-top:-6px">填写 mp3 等音频直链，点桌面上的唱片就能真的播放；不填则只有转动效果。</p>`;
-  else if(w.kind==='pola')fields=`<div class="field"><label>照片 1（初始在前面）</label><button class="btn ghost full" id="fImgA" style="height:40px">更换照片 / URL</button></div>
-      <div class="field"><label>照片 1 的小字</label><input id="fCapA" maxlength="30" placeholder="a day to remember"></div>
-      <div class="field"><label>照片 2</label><button class="btn ghost full" id="fImgB" style="height:40px">更换照片 / URL</button></div>
-      <div class="field"><label>照片 2 的小字</label><input id="fCapB" maxlength="30" placeholder="little moments"></div>
-      <p class="hint" style="margin-top:-6px">桌面上：点照片换图，点小字改文字，左右滑动交换前后。照片保存在手机数据里，不会因为刷新或移动位置丢失。</p>`;
-  else if(w.kind==='rec')fields=`<div class="field"><label>封面（圆形）</label><button class="btn ghost full" id="fImg" style="height:40px">更换封面 / URL</button></div>
-      <div class="field"><label>歌名</label><input id="fTitle" maxlength="20" placeholder="歌名"></div>
-      <div class="field"><label>歌手</label><input id="fArtist" maxlength="20" placeholder="歌手"></div>`;
-  else if(w.kind==='photo')fields=`<div class="field"><label>图片</label><button class="btn ghost full" id="fImg" style="height:40px">更换图片 / URL</button></div>
-      <div class="field"><label>底部小字（可不填）</label><input id="fText" maxlength="20" placeholder="写点什么"></div>`;
-  else fields=`<div class="field"><label>组件名称</label><input id="fName" maxlength="16" placeholder="我的组件"></div>
-      <div class="field"><label>HTML 代码</label><textarea class="code-area" id="fCode" spellcheck="false" placeholder="<div>…</div>"></textarea></div>
-      <div style="display:flex;gap:10px;margin:-4px 0 14px"><button class="btn ghost" id="fFile" style="flex:1;height:38px;font-size:13px">上传 HTML 文件替换</button><button class="btn ghost" id="fSample" style="flex:1;height:38px;font-size:13px">插入示例代码</button></div>
-      <div class="card"><div class="row" id="liveRow"><div class="main"><div class="t">允许直接触摸交互</div><div class="s">开启后组件里的按钮、滑动可直接操作；这时要进入编辑模式才能拖动它</div></div><button class="sw" id="liveSw" aria-label="直接交互"><i></i></button></div></div>
-      <p class="hint">代码在隔离的小窗口里运行，读不到手机里的聊天等数据；代码改好后，点输入框外面就会刷新预览。默认情况下，点组件会给它发一条 {type:'tap'} 消息（用 window.addEventListener('message', …) 接收）。请只导入你信任的代码。</p>`;
-  el.innerHTML=hdr('编辑'+(w.kind==='custom'?'自制组件':g.name))+`<div class="body"><div class="b-wp"><div class="wbox" id="wbox" style="${wBox(w)}"></div></div>${sizeField}${fields}<button class="btn ghost full" id="wDel" style="color:var(--warn);border-color:var(--warn);margin-top:6px">从桌面移除</button></div>`;
-  const $$=q=>$(q,el);
-  const paint=()=>{const b=$$('#wbox');b.setAttribute('style',wBox(w));b.innerHTML=g.html(w);bindWidget(b,w)};
-  const marks=()=>{
-    el.querySelectorAll('[data-sh]').forEach(b=>b.classList.toggle('on',b.dataset.sh===(w.shape||'circle')));
-    el.querySelectorAll('[data-sz]').forEach(b=>b.classList.toggle('on',b.dataset.sz===(w.size&&g.sizes.includes(w.size)?w.size:g.size)));
-    const sw=$$('#liveSw');if(sw)sw.classList.toggle('on',!!w.live);
-  };
-  const commit=(repaint=true)=>{save();renderHome();if(repaint)paint();marks()};
-  el.querySelectorAll('[data-sz]').forEach(b=>b.onclick=()=>{if(setWidgetSize(w,b.dataset.sz)){paint();marks()}});
-  const fi=$$('#fImg');
-  if(fi)fi.onclick=async()=>{const v=await askImage('更换图片',w.img,{max:w.kind==='photo'?600:w.kind==='badge'?360:w.kind==='rec'?300:240,clear:true,limit:w.kind==='photo'?350000:250000});if(v===null)return;w.img=v;commit()};
-  const bind=(id,key)=>{const i=$$(id);if(!i)return;i.value=w[key]||'';i.oninput=()=>{w[key]=i.value.trim();if(key==='audio')vinylStop(w.id);commit()}};
-  ['A','B'].forEach(k=>{const b=$$('#fImg'+k);if(b)b.onclick=async()=>{const v=await askImage('更换照片',w['img'+k],{max:520,clear:true,limit:300000});if(v===null)return;w['img'+k]=v;commit()}});
-  bind('#fCapA','capA');bind('#fCapB','capB');
-  bind('#fText','text');bind('#fTitle','title');bind('#fArtist','artist');bind('#fAudio','audio');bind('#fName','name');
-  el.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{w.shape=b.dataset.sh;commit()});
-  const code=$$('#fCode');
-  if(code){
-    code.value=w.code||'';
-    code.onchange=()=>{w.code=code.value;commit()};
-    $$('#fFile').onclick=async()=>{const f=await pickTextFile();if(f){w.code=f.text;code.value=f.text;commit()}};
-    $$('#fSample').onclick=()=>{w.code=SAMPLE_WIDGET;code.value=SAMPLE_WIDGET;commit()};
-    $$('#liveRow').onclick=()=>{w.live=!w.live;commit()};
-  }
-  $$('#wDel').onclick=async()=>{if(await delWidget(w.id))st.pop()};
-  paint();marks();
-}
-
-renderHome();initHomeDnD();applyFont();applyFullscreen();applyGlobalCss();applyHeartCss();
-function tick(){
-  const d=new Date(),p=n=>String(n).padStart(2,-2||2),t=`${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
-  $('#stTime').textContent=t;$('#hTime').textContent=t;
-  $('#hDate').textContent=`${d.getMonth()+1}月${d.getDate()}日 星期${'日一二三四五六'[d.getDay()]}`;
-}
-tick();setInterval(tick,10000);
-setInterval(momentTick,20000);setTimeout(momentTick,4000);
-setInterval(proactiveTick,30000);setTimeout(proactiveTick,6000);
-setInterval(memTick,30000);setTimeout(memTick,9000);
-setInterval(callTick,30000);setTimeout(callTick,12000);
-setInterval(coupleTick,60000);setTimeout(coupleTick,15000);
-(()=>{const k=KEEP();if(k.audio)addEventListener('pointerdown',()=>{kStartAudio()},{once:true,passive:true});if(k.wake)kWake(true);if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{})})();
-</script>
-</body>
-</html>
+  $$('#wSet').onclick=async()=>{const v=await askImage('更换桌面壁纸',T.wall,{max:1000,limit:900000});if(v===null||v==='')return;T.wall=v;save();rende
