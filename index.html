@@ -1134,6 +1134,15 @@ function menu(anchor,items){
   items.forEach(it=>{const b=h(`<button class="${it.danger?'danger':''}">${ic(it.icon||'plus',18)}<span>${esc(it.text)}</span></button>`);b.onclick=()=>{m.remove();it.fn()};p.appendChild(b)});
   p.style.top=(ar.bottom-pr.top+4)+'px';p.style.right=(pr.right-ar.right+8)+'px';
   m.onclick=e=>{if(e.target===m)m.remove()};phone.appendChild(m);
+  try{
+    const H=phone.clientHeight,pad=14,room=H-pad-26;
+    p.style.maxHeight=(room-8)+'px';p.style.overflowY='auto';
+    const ph=p.offsetHeight,top0=ar.bottom-pr.top+4;
+    if(top0+ph>room){
+      const up=ar.top-pr.top-4-ph;
+      p.style.top=Math.max(8,up>=8?up:room-ph)+'px';
+    }
+  }catch(e){}
 }
 const hdr=(title,{right='',sub='',showBack=true}={})=>`<div class="hdr">${showBack?`<button class="ib" data-back>${ic('back')}</button>`:'<div></div>'}<div class="ttl">${esc(title)}${sub?`<small>${esc(sub)}</small>`:''}</div><div class="hr">${right}</div></div>`;
 
@@ -1348,11 +1357,12 @@ async function bkImport(file){
 /* ===== v88: 后台保活 / 通知 / 安装 ===== */
 const KEEP=()=>{S.keep=dflt(S.keep,{audio:false,wake:false,notify:false});return S.keep};
 let kAudio=null,kWakeObj=null,kPrompt=null;
+setTimeout(()=>{try{if(stoLocal()/STO_LIM>=.8&&!sessionStorage.getItem('stoWarn')){sessionStorage.setItem('stoWarn','1');toast('存储快满了，请在设置里导出备份')}}catch(e){}},3000);
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();kPrompt=e});
 function kSilentUrl(){
-  const sr=8000,n=sr*2,buf=new ArrayBuffer(44+n),v=new DataView(buf),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+  const sr=8000,n=sr*60,buf=new ArrayBuffer(44+n),v=new DataView(buf),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
   w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
-  for(let i=0;i<n;i++)v.setUint8(44+i,128+(i%2?1:-1));
+  for(let i=0;i<n;i++)v.setUint8(44+i,129);
   return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
 }
 async function kStartAudio(){
@@ -1360,7 +1370,7 @@ async function kStartAudio(){
     if(!kAudio){kAudio=new Audio(kSilentUrl());kAudio.loop=true;kAudio.setAttribute('playsinline','')}
     await kAudio.play();
     if('mediaSession' in navigator){
-      try{navigator.mediaSession.metadata=new MediaMetadata({title:'小手机运行中',artist:'后台保活'});navigator.mediaSession.playbackState='playing';
+      try{navigator.mediaSession.metadata=new MediaMetadata({title:'Qian',artist:'小手机运行中',album:'后台保活',artwork:/^https?:$/.test(location.protocol)?[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]:[]});navigator.mediaSession.playbackState='playing';try{navigator.mediaSession.setPositionState({duration:60,playbackRate:1,position:0})}catch(e){}
         navigator.mediaSession.setActionHandler('pause',()=>{kAudio&&kAudio.pause();navigator.mediaSession.playbackState='paused'});
         navigator.mediaSession.setActionHandler('play',()=>{kAudio&&kAudio.play();navigator.mediaSession.playbackState='playing'})}catch(e){}
     }
@@ -1418,6 +1428,28 @@ function keepPage(el,st){
     const ki=$('#kI',el);if(ki)ki.onclick=async()=>{try{kPrompt.prompt();await kPrompt.userChoice}catch(e){}kPrompt=null;draw()};
   };
   draw();
+}
+
+const STO_LIM=5000000;
+function stoLocal(){let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length}}catch(e){}return n}
+function stoFmt(b){return b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB'}
+async function stoInfo(){
+  const ch=stoLocal()*2;let est=null;
+  try{if(navigator.storage&&navigator.storage.estimate)est=await navigator.storage.estimate()}catch(e){}
+  let big=[];
+  try{
+    const o=JSON.parse(localStorage.getItem('aiphone.v1')||'{}');
+    const img=(t)=>{let n=0;const w=x=>{if(typeof x==='string'){if(x.startsWith('data:'))n+=x.length*2}else if(x&&typeof x==='object'){for(const k in x)w(x[k])}};w(t);return n};
+    big.push(['图片（头像、壁纸、相册等）',img(o)]);
+  }catch(e){}
+  return {ch,pct:Math.min(100,Math.round(stoLocal()/STO_LIM*100)),est,big};
+}
+async function stoDialog(){
+  const r=await stoInfo();
+  const bar=`<div style="height:8px;border-radius:4px;background:#e6e6e6;overflow:hidden;margin:8px 0"><div style="height:100%;width:${r.pct}%;background:${r.pct>=80?'#c0392b':'#262626'}"></div></div>`;
+  const img=r.big[0]?`<div style="font-size:12px;color:#8E8E8E;margin-top:4px">其中图片约 ${stoFmt(r.big[0][1])}</div>`:'';
+  const bk=r.est&&r.est.usage!=null?`<div style="margin-top:12px;font-size:13px">浏览器总占用：${stoFmt(r.est.usage)}${r.est.quota?' / 可用约 '+stoFmt(r.est.quota):''}</div><div style="font-size:12px;color:#8E8E8E;margin-top:2px">包含书籍、网页缓存等，书籍放在另一块更大的空间里</div>`:'';
+  await dialog({title:'存储占用',body:`<div style="font-size:13px">聊天与设置：${stoFmt(r.ch)} / 约 10 MB（${r.pct}%）</div>${bar}${img}${bk}<div style="font-size:12px;color:#8E8E8E;margin-top:12px;line-height:1.6">${r.pct>=80?'快满了，建议马上导出备份，并删掉不用的大图。':'图片占得最多，头像和壁纸尽量压缩后再用。建议定期在「备份与恢复」里导出备份。'}</div>`,actions:[{text:'知道了',primary:true,onclick:c=>c(true)}]});
 }
 function backupPage(el,st){
   S.bk=dflt(S.bk,{last:0,music:true});
@@ -1653,6 +1685,7 @@ function settingsHome(el,st){
     <button class="btn ghost full" id="add">${ic('plus',18)}添加 API</button>
     <p class="hint">可以保存多个 API，点击右侧圆圈切换当前使用的那一个。小手机里所有角色的回复，都由「使用中」的 API 生成。<br>地址一般填到 /v1 为止，例如 https://api.openai.com/v1</p>
     <div class="sec-title">数据</div>
+    <div class="card"><div class="row" id="goSto"><div class="main"><div class="t">存储占用</div><div class="s" id="stoS">点击查看</div></div>${ic('chevR',16)}</div></div>
     <div class="card"><div class="row" id="goBk"><div class="main"><div class="t">备份与恢复</div><div class="s">${(S.bk&&S.bk.last)?'上次备份：'+new Date(S.bk.last).toLocaleDateString('zh-CN'):'导出 / 导入全部数据，建议定期备份'}</div></div>${ic('chevR',16)}</div></div>
     <div class="sec-title">后台与安装</div>
     <div class="card"><div class="row" id="goKeep"><div class="main"><div class="t">后台运行与安装</div><div class="s">${(()=>{const k=KEEP();return k.audio||k.notify||k.wake?'已开启：'+[k.audio?'后台保活':'',k.notify?'通知':'',k.wake?'常亮':''].filter(Boolean).join('、'):'后台保活 · 新消息通知 · 安装到桌面'})()}</div></div>${ic('chevR',16)}</div></div>
@@ -1671,6 +1704,7 @@ function settingsHome(el,st){
     </div>
   </div>`;
   $('#goBk',el).onclick=()=>st.push(backupPage);
+  $('#goSto',el).onclick=stoDialog;stoInfo().then(r=>{const x=$('#stoS',el);if(x)x.textContent='聊天与设置已用 '+r.pct+'%（'+stoFmt(r.ch)+'）'+(r.pct>=80?' · 建议备份':'')});
   $('#goKeep',el).onclick=()=>st.push(keepPage);
   $('#goVis',el).onclick=()=>st.push(visionPage);
   $('#goImg',el).onclick=()=>st.push(imgGenPage);
